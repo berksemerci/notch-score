@@ -25,6 +25,10 @@
 - **Native System Tray / Menu Bar**: Quick show/hide, Dark/Light Glass toggle, Live/Demo switch, manual refresh, and quit on both Windows and macOS.
 - **Persistent Preferences**: Theme, glass opacity, top margin, favorites, and enabled sports are saved locally as JSON.
 
+## Download
+
+Prebuilt binaries for **Windows (x86_64)** and **macOS (Apple Silicon & Intel `.app`)** are available on the [Releases](https://github.com/berksemerci/notch-score/releases/latest) page.
+
 ## Build & Run
 
 ### Prerequisites

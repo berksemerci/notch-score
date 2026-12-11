@@ -1,0 +1,156 @@
+name: Release (Windows & macOS)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows (x86_64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Windows release binary
+        run: cargo build --release --locked
+
+      - name: Package Windows artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/windows | Out-Null
+          Copy-Item target/release/notch-score.exe dist/NotchScore-windows-x86_64.exe
+          Copy-Item target/release/notch-score.exe dist/windows/NotchScore.exe
+          Copy-Item README.md dist/windows/
+          Copy-Item LICENSE dist/windows/
+          Compress-Archive -Path dist/windows/* -DestinationPath dist/NotchScore-windows-x86_64.zip
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: |
+            dist/NotchScore-windows-x86_64.exe
+            dist/NotchScore-windows-x86_64.zip
+
+  build-macos:
+    name: Build macOS (${{ matrix.arch }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            target: aarch64-apple-darwin
+          - arch: x86_64
+            target: x86_64-apple-darwin
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build macOS release binary
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Create macOS .app bundle with custom icon
+        run: |
+          APP_DIR="dist/NotchScore.app"
+          mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+          cp "target/${{ matrix.target }}/release/notch-score" "$APP_DIR/Contents/MacOS/notch-score"
+          chmod +x "$APP_DIR/Contents/MacOS/notch-score"
+
+          # Generate Apple .icns from assets/icon.png using native macOS tools
+          ICONSET="dist/AppIcon.iconset"
+          mkdir -p "$ICONSET"
+          sips -z 16 16     assets/icon.png --out "$ICONSET/icon_16x16.png"
+          sips -z 32 32     assets/icon.png --out "$ICONSET/icon_16x16@2x.png"
+          sips -z 32 32     assets/icon.png --out "$ICONSET/icon_32x32.png"
+          sips -z 64 64     assets/icon.png --out "$ICONSET/icon_32x32@2x.png"
+          sips -z 128 128   assets/icon.png --out "$ICONSET/icon_128x128.png"
+          sips -z 256 256   assets/icon.png --out "$ICONSET/icon_128x128@2x.png"
+          sips -z 256 256   assets/icon.png --out "$ICONSET/icon_256x256.png"
+          sips -z 512 512   assets/icon.png --out "$ICONSET/icon_256x256@2x.png"
+          sips -z 512 512   assets/icon.png --out "$ICONSET/icon_512x512.png"
+          iconutil -c icns "$ICONSET" -o "$APP_DIR/Contents/Resources/AppIcon.icns"
+
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "main" ]; then VERSION="0.1.0"; fi
+
+          cat > "$APP_DIR/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key>
+            <string>NotchScore</string>
+            <key>CFBundleDisplayName</key>
+            <string>NotchScore</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.berksemerci.notch-score</string>
+            <key>CFBundleVersion</key>
+            <string>${VERSION}</string>
+            <key>CFBundleShortVersionString</key>
+            <string>${VERSION}</string>
+            <key>CFBundleExecutable</key>
+            <string>notch-score</string>
+            <key>CFBundleIconFile</key>
+            <string>AppIcon</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>LSMinimumSystemVersion</key>
+            <string>12.0</string>
+            <key>NSHighResolutionCapable</key>
+            <true/>
+            <key>LSUIElement</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+          (cd dist && ditto -c -k --sequesterRsrc --keepParent NotchScore.app "NotchScore-macos-${{ matrix.arch }}.zip")
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}-release
+          path: dist/NotchScore-macos-${{ matrix.arch }}.zip
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-files/NotchScore-windows-x86_64.exe
+            release-files/NotchScore-windows-x86_64.zip
+            release-files/NotchScore-macos-arm64.zip
+            release-files/NotchScore-macos-x86_64.zip
