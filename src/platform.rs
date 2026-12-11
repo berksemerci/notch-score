@@ -152,7 +152,8 @@ fn apply_windows_dwm_and_acrylic(hwnd: windows_sys::Win32::Foundation::HWND, is_
             std::mem::size_of::<u32>() as u32,
         );
 
-        // 2. Enable genuine Windows Acrylic frosted blur-behind via SetWindowCompositionAttribute
+        // 2. Enable genuine Windows Acrylic frosted blur-behind via runtime-loaded SetWindowCompositionAttribute
+        //    (loaded dynamically from user32.dll so MSVC release link.exe never fails on missing import lib symbol)
         #[repr(C)]
         struct AccentPolicy {
             accent_state: u32,
@@ -168,35 +169,41 @@ fn apply_windows_dwm_and_acrylic(hwnd: windows_sys::Win32::Foundation::HWND, is_
             cb_data: usize,
         }
 
-        #[link(name = "user32")]
-        unsafe extern "system" {
-            fn SetWindowCompositionAttribute(
-                hwnd: windows_sys::Win32::Foundation::HWND,
-                data: *mut WindowCompositionAttribData,
-            ) -> i32;
+        type SetWcaFn = unsafe extern "system" fn(
+            windows_sys::Win32::Foundation::HWND,
+            *mut WindowCompositionAttribData,
+        ) -> i32;
+
+        use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
+
+        let user32 = GetModuleHandleA(b"user32.dll\0".as_ptr());
+        if !user32.is_null() {
+            if let Some(proc) = GetProcAddress(user32, b"SetWindowCompositionAttribute\0".as_ptr())
+            {
+                let set_wca: SetWcaFn = std::mem::transmute(proc);
+
+                // ACCENT_ENABLE_ACRYLICBLURBEHIND = 4, WCA_ACCENT_POLICY = 19
+                let tint_aabbggrr: u32 = if is_light {
+                    0x18_FA_F6_F2 // Subtle warm-pearl acrylic base
+                } else {
+                    0x28_18_12_0D // Subtle deep-obsidian acrylic base
+                };
+
+                let mut policy = AccentPolicy {
+                    accent_state: 4,
+                    accent_flags: 2,
+                    gradient_color: tint_aabbggrr,
+                    animation_id: 0,
+                };
+
+                let mut data = WindowCompositionAttribData {
+                    attrib: 19,
+                    pv_data: &mut policy as *mut AccentPolicy as *mut c_void,
+                    cb_data: std::mem::size_of::<AccentPolicy>(),
+                };
+
+                let _ = set_wca(hwnd, &mut data);
+            }
         }
-
-        // ACCENT_ENABLE_ACRYLICBLURBEHIND = 4, WCA_ACCENT_POLICY = 19
-        // Very subtle tint (0x01...) lets our egui Frosted Glass painter control exact opacity & sheen
-        let tint_aabbggrr: u32 = if is_light {
-            0x18_FA_F6_F2 // Subtle warm-pearl acrylic base
-        } else {
-            0x28_18_12_0D // Subtle deep-obsidian acrylic base
-        };
-
-        let mut policy = AccentPolicy {
-            accent_state: 4,
-            accent_flags: 2,
-            gradient_color: tint_aabbggrr,
-            animation_id: 0,
-        };
-
-        let mut data = WindowCompositionAttribData {
-            attrib: 19,
-            pv_data: &mut policy as *mut AccentPolicy as *mut c_void,
-            cb_data: std::mem::size_of::<AccentPolicy>(),
-        };
-
-        let _ = SetWindowCompositionAttribute(hwnd, &mut data);
     }
 }
