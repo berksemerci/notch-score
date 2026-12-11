@@ -1,4 +1,6 @@
-use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use raw_window_handle::HasWindowHandle;
+#[cfg(windows)]
+use raw_window_handle::RawWindowHandle;
 
 /// Returns the logical width (in points) of the primary monitor on Windows, macOS, and Linux.
 pub fn primary_monitor_logical_width(pixels_per_point: f32) -> f32 {
@@ -18,16 +20,19 @@ pub fn primary_monitor_logical_width(pixels_per_point: f32) -> f32 {
 
     #[cfg(target_os = "macos")]
     {
+        #[allow(dead_code)]
         #[repr(C)]
         struct CGPoint {
             x: f64,
             y: f64,
         }
+        #[allow(dead_code)]
         #[repr(C)]
         struct CGSize {
             width: f64,
             height: f64,
         }
+        #[allow(dead_code)]
         #[repr(C)]
         struct CGRect {
             origin: CGPoint,

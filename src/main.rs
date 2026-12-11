@@ -32,7 +32,8 @@ fn main() -> eframe::Result<()> {
     #[cfg(target_os = "macos")]
     {
         viewport = viewport
-            .with_has_shadow(false)
+            .with_title_shown(false)
+            .with_titlebar_buttons_shown(false)
             .with_titlebar_shown(false)
             .with_fullsize_content_view(true);
     }
