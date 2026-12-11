@@ -1,26 +1,31 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use egui::{Align2, Area, Color32, Context, Id, Order, Pos2, Rect, Sense, Vec2, ViewportCommand};
+use egui::{
+    Align2, Area, Color32, Context, Id, Order, Pos2, Rect, Sense, TextureHandle, Vec2,
+    ViewportCommand,
+};
 
 use crate::config::AppConfig;
-use crate::platform::primary_monitor_logical_width;
+use crate::platform::{
+    apply_native_glass_backdrop, apply_notch_clip_region, primary_monitor_logical_width,
+};
 use crate::sports::{DataSourceMode, PollerCommand, Sport, SportMatch, SportsPoller};
 use crate::tray::{AppTray, TrayAction};
 use crate::ui::drawer::render_expanded_drawer;
 use crate::ui::notch::paint_compact_notch;
 use crate::ui::spring::Spring;
-use crate::ui::theme::{GlassPalette, draw_glass_surface};
+use crate::ui::theme::{GlassPalette, create_frosted_noise_texture, draw_glass_surface};
 
-pub const COMPACT_PILL_W: f32 = 286.0;
-pub const COMPACT_PILL_H: f32 = 36.0;
-pub const EXPANDED_CARD_W: f32 = 412.0;
+pub const COMPACT_PILL_W: f32 = 290.0;
+pub const COMPACT_PILL_H: f32 = 34.0;
+pub const EXPANDED_CARD_W: f32 = 416.0;
 pub const EXPANDED_CARD_H: f32 = 434.0;
 
-pub const COMPACT_WIN_W: f32 = 330.0;
-pub const COMPACT_WIN_H: f32 = 58.0;
-pub const EXPANDED_WIN_W: f32 = 448.0;
-pub const EXPANDED_WIN_H: f32 = 470.0;
+pub const COMPACT_WIN_W: f32 = 304.0;
+pub const COMPACT_WIN_H: f32 = 40.0;
+pub const EXPANDED_WIN_W: f32 = 420.0;
+pub const EXPANDED_WIN_H: f32 = 438.0;
 
 pub struct NotchScoreApp {
     config: AppConfig,
@@ -46,6 +51,11 @@ pub struct NotchScoreApp {
     last_frame: Instant,
     last_positioned_margin: f32,
 
+    // Glass rendering & native window state
+    noise_tex: TextureHandle,
+    native_glass_applied_light: Option<bool>,
+    last_clip_region: Option<(i32, i32, i32, i32, i32)>,
+
     // Springs
     expand_spring: Spring,
     hover_spring: Spring,
@@ -67,6 +77,7 @@ impl NotchScoreApp {
             cc.egui_ctx.clone(),
         );
         let tray = AppTray::try_new();
+        let noise_tex = create_frosted_noise_texture(&cc.egui_ctx);
 
         let mut app = Self {
             config,
@@ -88,6 +99,9 @@ impl NotchScoreApp {
             last_cycle_at: Instant::now(),
             last_frame: Instant::now(),
             last_positioned_margin: -1.0,
+            noise_tex,
+            native_glass_applied_light: None,
+            last_clip_region: None,
             expand_spring: Spring::new(0.0, 290.0, 25.0),
             hover_spring: Spring::new(0.0, 320.0, 26.0),
             theme_spring: Spring::new(theme_t, 180.0, 22.0),
@@ -252,7 +266,7 @@ impl eframe::App for NotchScoreApp {
         [0.0, 0.0, 0.0, 0.0]
     }
 
-    fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
         let now = Instant::now();
         let dt = (now - self.last_frame).as_secs_f32().clamp(0.001, 0.05);
         self.last_frame = now;
@@ -288,7 +302,7 @@ impl eframe::App for NotchScoreApp {
             animating = true;
         }
 
-        // Resize transparent viewport cleanly around the animated glass pill
+        // Resize transparent viewport cleanly around the animated glass notch
         if self.is_expanded && !self.window_is_large {
             self.position_window(ctx, true);
         } else if !self.is_expanded
@@ -304,19 +318,46 @@ impl eframe::App for NotchScoreApp {
         let palette = GlassPalette::from_lerp(self.theme_spring.value, self.config.glass_opacity);
         Self::apply_egui_visuals(ctx, &palette);
 
+        // Apply native OS frosted glass blur & eliminate Windows 11 DWM border/corner artifacts
+        if self.native_glass_applied_light != Some(palette.is_light) {
+            apply_native_glass_backdrop(frame, palette.is_light);
+            self.native_glass_applied_light = Some(palette.is_light);
+        }
+
         let t = self.expand_spring.value.clamp(0.0, 1.0);
         let hover_boost = self.hover_spring.value * (1.0 - t);
 
         let cur_w = COMPACT_PILL_W + (EXPANDED_CARD_W - COMPACT_PILL_W) * t + hover_boost * 8.0;
         let cur_h = COMPACT_PILL_H + (EXPANDED_CARD_H - COMPACT_PILL_H) * t + hover_boost * 2.0;
-        let rounding = 18.0 + (24.0 - 18.0) * t;
+        let bottom_radius = 18.0 + (26.0 - 18.0) * t;
 
+        // Flush at top = 0 (flat top edge seamlessly attached to the top bezel)
         let screen_rect = ctx.screen_rect();
-        let top_pad = 6.0;
         let pill_rect = Rect::from_min_size(
-            Pos2::new(screen_rect.center().x - cur_w * 0.5, top_pad),
-            Vec2::new(cur_w, cur_h),
+            Pos2::new((screen_rect.center().x - cur_w * 0.5).max(0.0), 0.0),
+            Vec2::new(cur_w.min(screen_rect.width()), cur_h.min(screen_rect.height())),
         );
+
+        // Clip native OS Acrylic blur region to exact flat-top, bottom-rounded notch geometry
+        let ppp = ctx.pixels_per_point();
+        let clip_key = (
+            (pill_rect.left() * ppp).round() as i32,
+            (pill_rect.top() * ppp).round() as i32,
+            (pill_rect.right() * ppp).round() as i32,
+            (pill_rect.bottom() * ppp).round() as i32,
+            (bottom_radius * ppp).round() as i32,
+        );
+        if self.last_clip_region != Some(clip_key) {
+            apply_notch_clip_region(
+                frame,
+                clip_key.0,
+                clip_key.1,
+                clip_key.2,
+                clip_key.3,
+                clip_key.4,
+            );
+            self.last_clip_region = Some(clip_key);
+        }
 
         let pointer_pos = ctx.input(|i| i.pointer.hover_pos());
         let pointer_in_pill = pointer_pos.is_some_and(|p| pill_rect.expand(8.0).contains(p));
@@ -339,13 +380,14 @@ impl eframe::App for NotchScoreApp {
             }
         }
 
-        // Paint the Frosted Glass surface + compact pill
+        // Paint the Apple-style Frosted Glass surface + compact pill
         let bg_painter = ctx.layer_painter(egui::LayerId::background());
         draw_glass_surface(
             &bg_painter,
             pill_rect,
-            rounding,
+            bottom_radius,
             &palette,
+            Some(&self.noise_tex),
             self.flash_strength,
             self.flash_rgb,
         );

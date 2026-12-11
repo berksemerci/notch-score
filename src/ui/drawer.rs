@@ -5,6 +5,7 @@ use egui::{
 
 use crate::config::AppConfig;
 use crate::sports::{DataSourceMode, MatchStatus, Sport, SportMatch};
+use crate::ui::icons::{UiIcon, draw_icon};
 use crate::ui::theme::{GlassPalette, GlassThemeMode, rgb_to_color};
 
 /// Actions emitted by the Expanded Glass Card UI to the main app controller.
@@ -65,25 +66,43 @@ pub fn render_expanded_drawer(
         }
 
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
+            ui.spacing_mut().item_spacing.x = 5.0;
 
-            if glass_icon_btn(ui, if show_settings { "✕" } else { "⚙" }, show_settings, palette)
-                .on_hover_text("Settings")
-                .clicked()
+            if glass_icon_btn(
+                ui,
+                if show_settings {
+                    UiIcon::Close
+                } else {
+                    UiIcon::Sliders
+                },
+                show_settings,
+                palette,
+            )
+            .on_hover_text("Settings")
+            .clicked()
             {
                 actions.toggle_settings = true;
             }
 
-            if glass_icon_btn(ui, if is_pinned_open { "📌" } else { "○" }, is_pinned_open, palette)
-                .on_hover_text("Pin Open")
-                .clicked()
+            if glass_icon_btn(
+                ui,
+                if is_pinned_open {
+                    UiIcon::PinFilled
+                } else {
+                    UiIcon::Pin
+                },
+                is_pinned_open,
+                palette,
+            )
+            .on_hover_text("Pin Open")
+            .clicked()
             {
                 actions.toggle_pin_open = true;
             }
 
             let theme_icon = match config.theme {
-                GlassThemeMode::Dark => "☀",
-                GlassThemeMode::Light => "☾",
+                GlassThemeMode::Dark => UiIcon::Sun,
+                GlassThemeMode::Light => UiIcon::Moon,
             };
             if glass_icon_btn(ui, theme_icon, false, palette)
                 .on_hover_text("Toggle Dark / Light Glass")
@@ -92,7 +111,7 @@ pub fn render_expanded_drawer(
                 actions.toggle_theme = true;
             }
 
-            if glass_icon_btn(ui, "↻", false, palette)
+            if glass_icon_btn(ui, UiIcon::Refresh, false, palette)
                 .on_hover_text("Refresh Scores")
                 .clicked()
             {
@@ -222,14 +241,18 @@ fn render_featured_card(
 
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
-                    if glass_mini_btn(ui, "›", palette).clicked() {
+                    if glass_mini_btn(ui, UiIcon::ChevronRight, false, palette).clicked() {
                         actions.next_match = true;
                     }
-                    if glass_mini_btn(ui, "‹", palette).clicked() {
+                    if glass_mini_btn(ui, UiIcon::ChevronLeft, false, palette).clicked() {
                         actions.prev_match = true;
                     }
-                    let star = if is_fav { "★" } else { "☆" };
-                    if glass_mini_btn(ui, star, palette).clicked() {
+                    let star_icon = if is_fav {
+                        UiIcon::StarFilled
+                    } else {
+                        UiIcon::Star
+                    };
+                    if glass_mini_btn(ui, star_icon, is_fav, palette).clicked() {
                         actions.toggle_favorite_id = Some(m.id.clone());
                     }
                 });
@@ -435,21 +458,27 @@ fn render_match_row(
     } else {
         &m.clock_display
     };
-    painter.text(
-        egui::pos2(rect.right() - 10.0, cy),
-        egui::Align2::RIGHT_CENTER,
-        if is_fav && clock_txt.is_empty() {
-            "★"
-        } else {
-            clock_txt
-        },
-        FontId::proportional(10.0),
-        if m.status == MatchStatus::Live {
-            accent
-        } else {
-            palette.text_muted
-        },
-    );
+    if !clock_txt.is_empty() {
+        painter.text(
+            egui::pos2(rect.right() - 10.0, cy),
+            egui::Align2::RIGHT_CENTER,
+            clock_txt,
+            FontId::proportional(10.0),
+            if m.status == MatchStatus::Live {
+                accent
+            } else {
+                palette.text_muted
+            },
+        );
+    } else if is_fav {
+        draw_icon(
+            painter,
+            egui::pos2(rect.right() - 14.0, cy),
+            10.0,
+            UiIcon::StarFilled,
+            Color32::from_rgb(251, 191, 36),
+        );
+    }
 
     if resp.clicked() {
         actions.select_match_id = Some(m.id.clone());
@@ -504,7 +533,7 @@ fn render_settings_panel(
                             .color(palette.text_secondary),
                     );
                     if ui
-                        .add(egui::Slider::new(&mut config.glass_opacity, 0.60..=0.95).show_value(false))
+                        .add(egui::Slider::new(&mut config.glass_opacity, 0.38..=0.90).show_value(false))
                         .changed()
                     {
                         actions.config_changed = true;
@@ -699,11 +728,11 @@ fn team_badge(ui: &mut Ui, code: &str, rgb: [u8; 3]) {
 
 fn glass_icon_btn(
     ui: &mut Ui,
-    symbol: &str,
+    icon: UiIcon,
     active: bool,
     palette: &GlassPalette,
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::click());
     let bg = if active {
         palette.pill_active_bg
     } else if resp.hovered() {
@@ -711,30 +740,37 @@ fn glass_icon_btn(
     } else {
         palette.pill_bg
     };
-    ui.painter().circle_filled(rect.center(), 11.5, bg);
-    ui.painter().text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        symbol,
-        FontId::proportional(12.0),
-        palette.text_primary,
-    );
+    let p = ui.painter();
+    p.circle_filled(rect.center(), 12.5, bg);
+    if active || resp.hovered() {
+        p.circle_stroke(rect.center(), 12.5, Stroke::new(0.8_f32, palette.divider));
+    }
+    let icon_color = if active {
+        palette.accent_blue
+    } else {
+        palette.text_primary
+    };
+    draw_icon(p, rect.center(), 12.0, icon, icon_color);
     resp
 }
 
-fn glass_mini_btn(ui: &mut Ui, symbol: &str, palette: &GlassPalette) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
+fn glass_mini_btn(
+    ui: &mut Ui,
+    icon: UiIcon,
+    highlighted: bool,
+    palette: &GlassPalette,
+) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::click());
+    let p = ui.painter();
     if resp.hovered() {
-        ui.painter()
-            .circle_filled(rect.center(), 9.5, palette.card_bg_hover);
+        p.circle_filled(rect.center(), 10.5, palette.card_bg_hover);
     }
-    ui.painter().text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        symbol,
-        FontId::proportional(12.5),
-        palette.text_secondary,
-    );
+    let color = if highlighted {
+        Color32::from_rgb(251, 191, 36)
+    } else {
+        palette.text_secondary
+    };
+    draw_icon(p, rect.center(), 11.0, icon, color);
     resp
 }
 

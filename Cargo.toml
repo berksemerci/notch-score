@@ -26,10 +26,13 @@ chrono = { version = "0.4", features = ["serde"] }
 directories = "6"
 tray-icon = "0.20"
 crossbeam-channel = "0.5"
+raw-window-handle = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
     "Win32_UI_WindowsAndMessaging",
 ] }
 
