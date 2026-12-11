@@ -141,7 +141,7 @@ fn fetch_snapshot(
 
     if mode == DataSourceMode::Demo {
         let mut matches = build_demo_matches(demo_tick);
-        matches.retain(|m| enabled_sports.contains(&m.sport));
+        matches.retain(|m| m.status.is_active() && enabled_sports.contains(&m.sport));
         return PollerUpdate {
             matches,
             updated_at: now_str,
@@ -163,13 +163,20 @@ fn fetch_snapshot(
         }
     }
 
-    // Sort: Live first, then Halftime, then Upcoming, then Finished
+    // Keep only actively ongoing events (exclude Upcoming / TBD and Finished)
+    all_matches.retain(|m| {
+        m.status.is_active()
+            && !m.home.name.eq_ignore_ascii_case("TBD")
+            && !m.away.name.eq_ignore_ascii_case("TBD")
+    });
+
+    // Sort: Live first, then Halftime
     all_matches.sort_by_key(|m| m.status.sort_rank());
 
     if all_matches.is_empty() && errors > 0 {
         // Graceful fallback to Demo data so the UI stays useful offline
         let mut fallback = build_demo_matches(demo_tick);
-        fallback.retain(|m| enabled_sports.contains(&m.sport));
+        fallback.retain(|m| m.status.is_active() && enabled_sports.contains(&m.sport));
         return PollerUpdate {
             matches: fallback,
             updated_at: now_str,

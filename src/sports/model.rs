@@ -226,8 +226,9 @@ mod tests {
     }
 
     #[test]
-    fn demo_matches_cover_all_sports() {
+    fn demo_matches_cover_all_sports_and_are_active_only() {
         let matches = build_demo_matches(0);
+        assert!(matches.iter().all(|m| m.status.is_active()));
         for sport in Sport::ALL {
             assert!(
                 matches.iter().any(|m| m.sport == sport),

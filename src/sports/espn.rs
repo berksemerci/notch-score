@@ -146,6 +146,9 @@ fn parse_team_event(event: &Value, league: &LeagueDef) -> Option<SportMatch> {
         comp.get("status").or_else(|| event.get("status")),
         event.get("date").and_then(|v| v.as_str()),
     );
+    if !status.is_active() {
+        return None;
+    }
 
     let default_accent = league.sport.accent_rgb();
     let home = extract_team(home_val, default_accent, status);
@@ -262,6 +265,9 @@ fn parse_f1_event(event: &Value, league: &LeagueDef) -> Option<SportMatch> {
             .or_else(|| event.get("date"))
             .and_then(|v| v.as_str()),
     );
+    if !status.is_active() {
+        return None;
+    }
 
     let mut standings = Vec::new();
     if let Some(competitors) = comp.get("competitors").and_then(|v| v.as_array()) {
@@ -360,6 +366,9 @@ fn parse_tennis_event(event: &Value, league: &LeagueDef) -> Vec<SportMatch> {
                 comp.get("status"),
                 comp.get("date").and_then(|v| v.as_str()),
             );
+            if !status.is_active() {
+                continue;
+            }
 
             let p1 = extract_tennis_player(&competitors[0], [163, 230, 53]);
             let p2 = extract_tennis_player(&competitors[1], [56, 189, 248]);

@@ -134,17 +134,17 @@ pub fn render_expanded_drawer(
         ui.add_space(8.0);
     }
 
-    // Scrollable Match List
+    // Scrollable Match List (only active ongoing events)
     let filtered: Vec<&SportMatch> = matches
         .iter()
-        .filter(|m| selected_sport.is_none_or(|s| m.sport == s))
+        .filter(|m| m.status.is_active() && selected_sport.is_none_or(|s| m.sport == s))
         .collect();
 
     if filtered.is_empty() {
         ui.vertical_centered(|ui| {
             ui.add_space(18.0);
             ui.label(
-                RichText::new("Bu kategoride aktif maç bulunamadı")
+                RichText::new("Şu an aktif devam eden etkinlik yok")
                     .size(12.0)
                     .color(palette.text_muted),
             );
