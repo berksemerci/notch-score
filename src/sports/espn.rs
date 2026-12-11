@@ -28,11 +28,11 @@ impl EspnClient {
             .agent
             .get(&url)
             .call()
-            .map_err(|e| format!("{} ağ hatası: {}", league.short_name, e))?;
+            .map_err(|e| format!("{} network error: {}", league.short_name, e))?;
 
         let json: Value = resp
             .into_json()
-            .map_err(|e| format!("{} JSON hatası: {}", league.short_name, e))?;
+            .map_err(|e| format!("{} JSON error: {}", league.short_name, e))?;
 
         let events = json
             .get("events")
@@ -86,25 +86,25 @@ fn parse_status(status_obj: Option<&Value>, event_date: Option<&str>) -> (MatchS
     match state {
         "in" => {
             if status_name.contains("HALFTIME") || short_detail.eq_ignore_ascii_case("HT") {
-                (MatchStatus::Halftime, "İY".to_string())
+                (MatchStatus::Halftime, "HT".to_string())
             } else {
                 let clock = if !short_detail.is_empty() {
                     short_detail.to_string()
                 } else if !display_clock.is_empty() {
                     display_clock.to_string()
                 } else {
-                    "CANLI".to_string()
+                    "LIVE".to_string()
                 };
                 (MatchStatus::Live, clock)
             }
         }
         "post" => {
             let label = if short_detail.contains("FT") || short_detail.contains("Final") {
-                "MS".to_string()
+                "FT".to_string()
             } else if !short_detail.is_empty() {
                 short_detail.to_string()
             } else {
-                "MS".to_string()
+                "FT".to_string()
             };
             (MatchStatus::Finished, label)
         }
@@ -116,7 +116,7 @@ fn parse_status(status_obj: Option<&Value>, event_date: Option<&str>) -> (MatchS
                     if !short_detail.is_empty() {
                         short_detail.to_string()
                     } else {
-                        "Yakında".to_string()
+                        "Soon".to_string()
                     }
                 });
             (MatchStatus::Upcoming, time_str)

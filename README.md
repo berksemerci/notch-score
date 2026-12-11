@@ -1,26 +1,33 @@
-# NotchScore
+<p align="center">
+  <img src="assets/icon.png" alt="NotchScore Icon" width="128" />
+</p>
 
-**NotchScore**, tamamen **Rust** ile geliştirilmiş; canlı spor skorlarını ekranın üst-ortasında modern, minimal **Dynamic Island / Notch** formunda ve **Frosted Glass (Buzlu Cam)** temasıyla gösteren açık kaynaklı ve ücretsiz masaüstü uygulamasıdır.
+<h1 align="center">NotchScore</h1>
 
-Windows ve macOS (Apple Silicon & Intel) üzerinde yerel (native) olarak çalışır.
+<p align="center">
+  A modern, minimal, open-source <strong>Frosted Glass</strong> sports score notch app built in <strong>100% pure Rust</strong> for <strong>Windows &amp; macOS</strong>.
+</p>
 
-## Öne Çıkan Özellikler
+---
 
-- **%100 Saf Rust**: `eframe` / `egui` + `ureq` (`rustls`) + `tray-icon` — Electron, Node.js veya harici runtime gerektirmez.
-- **Adaptif Frosted Glass Tema**: Koyu Glass (Obsidian) ve Açık Glass (Pearl) arasında yumuşak renk geçişi, ayarlanabilir cam opaklığı, üst speküler cam parlaklığı ve gol/skor değişimlerinde dinamik aura efekti.
-- **Dynamic Island Etkileşimi**: Yay fiziği (spring physics) ile kompakt notch kapsülünden genişletilmiş Glass kartına akıcı dönüşüm. Üzerine gelince veya tıklayınca açılır, sabitlenebilir.
-- **Çoklu Spor Desteği (Ücretsiz & API Anahtarsız)**:
-  - **Futbol**: Trendyol Süper Lig, UEFA Champions League, Premier League, LaLiga, Bundesliga, Serie A
-  - **Basketbol**: NBA, EuroLeague
-  - **Formula 1**: Canlı yarış/sıralama liderlik tablosu ve tur bilgisi
-  - **Tenis**: ATP & WTA canlı set/oyun skorları
-- **Dahili Demo Simülasyon Modu**: Çevrimdışı olduğunuzda veya canlı maç yokken notch arayüzünü ve skor animasyonlarını anında deneyimleyebilirsiniz.
-- **Sistem Tepsisi / Menü Çubuğu**: Windows sistem tepsisi ve macOS menü çubuğundan hızlı gizle/göster, tema değiştirme, yenileme ve çıkış.
-- **Kalıcı Ayarlar**: Seçilen tema, cam opaklığı, favori maçlar, üst boşluk ve spor filtreleri otomatik olarak yerel yapılandırma dosyasına kaydedilir.
+## Highlights
 
-## Kurulum ve Çalıştırma
+- **100% Pure Rust**: Built with `eframe` / `egui`, `ureq` (`rustls`), and `tray-icon` — no Electron, no Node.js, no external runtime.
+- **Adaptive Frosted Glass Theme**: Smooth animated transitions between **Dark Glass** (Obsidian) and **Light Glass** (Pearl), adjustable glass opacity, curved-glass top specular sheen, and live score-change aura flashes.
+- **Dynamic Island Experience**: Damped spring physics smoothly morph the compact top-center notch pill into an expanded Glass card on hover or click.
+- **Live Active Events Only (Free & Keyless)**:
+  - **Football**: Premier League, UEFA Champions League, LaLiga, Bundesliga, Serie A, Süper Lig
+  - **Basketball**: NBA, EuroLeague
+  - **Formula 1**: Live race/qualifying leaderboard & lap counter
+  - **Tennis**: ATP & WTA live sets and games
+  - Automatically filters out upcoming (`TBD`) and finished matches so your notch stays focused on live action.
+- **Built-in Demo Simulation Mode**: Preview the notch UI, live ticking clocks, and score flash animations anytime — even offline or when no live games are playing.
+- **Native System Tray / Menu Bar**: Quick show/hide, Dark/Light Glass toggle, Live/Demo switch, manual refresh, and quit on both Windows and macOS.
+- **Persistent Preferences**: Theme, glass opacity, top margin, favorites, and enabled sports are saved locally as JSON.
 
-### Gereksinimler
+## Build & Run
+
+### Prerequisites
 - [Rust](https://rustup.rs/) (stable toolchain)
 
 ### Windows & macOS
@@ -30,32 +37,35 @@ cd notch-score
 cargo run --release
 ```
 
-### Testleri Çalıştırma
+### Run Tests
 ```bash
 cargo test
 ```
 
-## Proje Mimarisi
+## Architecture
 
 ```text
+assets/
+├── icon.png           # Custom 1024x1024 Frosted Glass app icon & logo
+└── icon_64.png        # Embedded 64x64 PNG icon for window & system tray
 src/
-├── main.rs            # Şeffaf, çerçevesiz, her zaman üstte pencere başlatıcı (Windows & macOS)
-├── app.rs             # Dynamic Island durum makinesi, yay animasyonları ve pencere konumlandırma
-├── config.rs          # JSON ayar kalıcılığı
-├── platform.rs        # Windows (Win32) & macOS (CoreGraphics Retina) ekran genişliği tespiti
-├── tray.rs            # Prosedürel glass ikonlu sistem tepsisi / menü çubuğu
+├── main.rs            # Transparent, frameless, always-on-top launcher (Windows & macOS)
+├── app.rs             # Dynamic Island state machine, spring physics & viewport positioning
+├── config.rs          # Persistent JSON settings
+├── platform.rs        # Win32 (Windows) & CoreGraphics Retina (macOS) monitor width detection
+├── tray.rs            # Native system tray / macOS menu bar with custom icon
 ├── sports/
-│   ├── model.rs       # Birleşik spor, lig ve maç veri modelleri
-│   ├── espn.rs        # Ücretsiz, API anahtarsız ESPN canlı skor istemcisi
-│   ├── demo.rs        # Canlı saat ve skor simülasyonu (Demo Modu)
-│   └── poller.rs      # Arayüzü bloklamayan arka plan veri çekme iş parçacığı
+│   ├── model.rs       # Unified sport, league, and match models
+│   ├── espn.rs        # Free, keyless ESPN live scoreboard client (active events only)
+│   ├── demo.rs        # Live clock & score simulation (Demo Mode)
+│   └── poller.rs      # Non-blocking background polling worker
 └── ui/
-    ├── spring.rs      # Sönümlü harmonik yay fiziği motoru
-    ├── theme.rs       # Koyu/Açık Frosted Glass paleti ve katmanlı cam çizici
-    ├── notch.rs       # Kompakt Dynamic Island kapsül görünümü
-    └── drawer.rs      # Genişletilmiş Glass kartı, spor filtreleri, maç listesi ve ayarlar
+    ├── spring.rs      # Damped harmonic spring animation engine
+    ├── theme.rs       # Adaptive Dark/Light Frosted Glass palette & layered glass renderer
+    ├── notch.rs       # Compact Dynamic Island pill view
+    └── drawer.rs      # Expanded Glass card, sport filters, match list & settings
 ```
 
-## Lisans
+## License
 
-Bu proje [MIT Lisansı](LICENSE) altında açık kaynaklı ve ücretsiz olarak sunulmaktadır.
+Open-source and free under the [MIT License](LICENSE).

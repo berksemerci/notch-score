@@ -36,15 +36,15 @@ pub fn build_demo_matches(tick: u64) -> Vec<SportMatch> {
             events: vec![
                 MatchEvent {
                     minute: "62'".to_string(),
-                    description: "Osimhen · Gol".to_string(),
+                    description: "Osimhen · Goal".to_string(),
                 },
                 MatchEvent {
                     minute: "41'".to_string(),
-                    description: "Tadić · Gol (P)".to_string(),
+                    description: "Tadić · Goal (P)".to_string(),
                 },
                 MatchEvent {
                     minute: "19'".to_string(),
-                    description: "Barış Alper · Gol".to_string(),
+                    description: "Barış Alper · Goal".to_string(),
                 },
             ],
         },
@@ -72,11 +72,11 @@ pub fn build_demo_matches(tick: u64) -> Vec<SportMatch> {
             events: vec![
                 MatchEvent {
                     minute: "74'".to_string(),
-                    description: "Mbappé · Gol".to_string(),
+                    description: "Mbappé · Goal".to_string(),
                 },
                 MatchEvent {
                     minute: "58'".to_string(),
-                    description: "Haaland · Gol".to_string(),
+                    description: "Haaland · Goal".to_string(),
                 },
             ],
         },
@@ -118,7 +118,7 @@ pub fn build_demo_matches(tick: u64) -> Vec<SportMatch> {
             league_id: "f1".to_string(),
             league_name: "Monaco Grand Prix".to_string(),
             status: MatchStatus::Live,
-            clock_display: format!("TUR {}/78", f1_lap),
+            clock_display: format!("LAP {}/78", f1_lap),
             home: TeamInfo {
                 name: "Verstappen".to_string(),
                 short_code: "VER".to_string(),
@@ -141,7 +141,7 @@ pub fn build_demo_matches(tick: u64) -> Vec<SportMatch> {
             detail_line: "Circuit de Monaco · Monte Carlo".to_string(),
             events: vec![MatchEvent {
                 minute: format!("L{}", f1_lap.saturating_sub(1)),
-                description: "En Hızlı Tur · VER 1:12.408".to_string(),
+                description: "Fastest Lap · VER 1:12.408".to_string(),
             }],
         },
         SportMatch {
@@ -167,7 +167,7 @@ pub fn build_demo_matches(tick: u64) -> Vec<SportMatch> {
             detail_line: "Inalpi Arena · Torino".to_string(),
             events: vec![MatchEvent {
                 minute: "SET 3".to_string(),
-                description: "Servis: C. Alcaraz (30-15)".to_string(),
+                description: "Serving: C. Alcaraz (30-15)".to_string(),
             }],
         },
     ]

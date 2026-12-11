@@ -146,7 +146,7 @@ fn fetch_snapshot(
             matches,
             updated_at: now_str,
             is_demo_fallback: true,
-            status_note: Some("Demo Modu (Simülasyon)".to_string()),
+            status_note: Some("Demo Mode (Simulation)".to_string()),
         };
     }
 
@@ -181,7 +181,7 @@ fn fetch_snapshot(
             matches: fallback,
             updated_at: now_str,
             is_demo_fallback: true,
-            status_note: Some("Çevrimdışı · Demo verisi gösteriliyor".to_string()),
+            status_note: Some("Offline · Showing demo data".to_string()),
         };
     }
 
@@ -190,7 +190,7 @@ fn fetch_snapshot(
         updated_at: now_str,
         is_demo_fallback: false,
         status_note: if errors > 0 {
-            Some(format!("Canlı · {} lig yanıt vermedi", errors))
+            Some(format!("Live · {} league(s) unavailable", errors))
         } else {
             None
         },

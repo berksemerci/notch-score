@@ -21,6 +21,10 @@ fn main() -> eframe::Result<()> {
         .with_taskbar(false)
         .with_window_level(WindowLevel::AlwaysOnTop);
 
+    if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon_64.png")) {
+        viewport = viewport.with_icon(std::sync::Arc::new(icon));
+    }
+
     #[cfg(target_os = "macos")]
     {
         viewport = viewport

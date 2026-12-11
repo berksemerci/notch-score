@@ -41,7 +41,7 @@ pub fn paint_compact_notch(
         painter.text(
             Pos2::new(rect.center().x + 4.0, cy),
             Align2::CENTER_CENTER,
-            "NotchScore · Canlı skor bekleniyor",
+            "NotchScore · No live events",
             FontId::proportional(11.5),
             fade(palette.text_secondary),
         );

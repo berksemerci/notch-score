@@ -45,7 +45,8 @@ pub fn render_expanded_drawer(
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
 
-        // Brand pill
+        // Custom NotchScore vector brand mark + title
+        draw_brand_mark(ui, palette);
         ui.label(
             RichText::new("NotchScore")
                 .size(13.5)
@@ -53,7 +54,7 @@ pub fn render_expanded_drawer(
                 .color(palette.text_primary),
         );
 
-        let mode_label = if is_demo { "DEMO" } else { "CANLI" };
+        let mode_label = if is_demo { "DEMO" } else { "LIVE" };
         let mode_color = if is_demo {
             Color32::from_rgb(251, 191, 36)
         } else {
@@ -67,14 +68,14 @@ pub fn render_expanded_drawer(
             ui.spacing_mut().item_spacing.x = 4.0;
 
             if glass_icon_btn(ui, if show_settings { "✕" } else { "⚙" }, show_settings, palette)
-                .on_hover_text("Ayarlar")
+                .on_hover_text("Settings")
                 .clicked()
             {
                 actions.toggle_settings = true;
             }
 
             if glass_icon_btn(ui, if is_pinned_open { "📌" } else { "○" }, is_pinned_open, palette)
-                .on_hover_text("Açık Sabitle")
+                .on_hover_text("Pin Open")
                 .clicked()
             {
                 actions.toggle_pin_open = true;
@@ -85,14 +86,14 @@ pub fn render_expanded_drawer(
                 GlassThemeMode::Light => "☾",
             };
             if glass_icon_btn(ui, theme_icon, false, palette)
-                .on_hover_text("Koyu / Açık Glass Tema")
+                .on_hover_text("Toggle Dark / Light Glass")
                 .clicked()
             {
                 actions.toggle_theme = true;
             }
 
             if glass_icon_btn(ui, "↻", false, palette)
-                .on_hover_text("Skorları Yenile")
+                .on_hover_text("Refresh Scores")
                 .clicked()
             {
                 actions.refresh_now = true;
@@ -111,7 +112,7 @@ pub fn render_expanded_drawer(
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 5.0;
         let all_active = selected_sport.is_none();
-        if glass_filter_pill(ui, "Tümü", all_active, palette.accent_blue, palette).clicked() {
+        if glass_filter_pill(ui, "All", all_active, palette.accent_blue, palette).clicked() {
             actions.select_filter = Some(None);
         }
         for sport in Sport::ALL {
@@ -120,7 +121,7 @@ pub fn render_expanded_drawer(
             }
             let active = selected_sport == Some(sport);
             let accent = rgb_to_color(sport.accent_rgb());
-            if glass_filter_pill(ui, sport.label_tr(), active, accent, palette).clicked() {
+            if glass_filter_pill(ui, sport.label(), active, accent, palette).clicked() {
                 actions.select_filter = Some(Some(sport));
             }
         }
@@ -144,7 +145,7 @@ pub fn render_expanded_drawer(
         ui.vertical_centered(|ui| {
             ui.add_space(18.0);
             ui.label(
-                RichText::new("Şu an aktif devam eden etkinlik yok")
+                RichText::new("No active live events right now")
                     .size(12.0)
                     .color(palette.text_muted),
             );
@@ -168,11 +169,11 @@ pub fn render_expanded_drawer(
 
     // Subtle Footer Status
     ui.horizontal(|ui| {
-        let note = status_note.unwrap_or("ESPN Canlı Skor");
+        let note = status_note.unwrap_or("ESPN Live Scores");
         ui.label(RichText::new(note).size(10.0).color(palette.text_muted));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.label(
-                RichText::new(format!("Güncelleme {}", updated_at))
+                RichText::new(format!("Updated {}", updated_at))
                     .size(10.0)
                     .color(palette.text_muted),
             );
@@ -467,11 +468,11 @@ fn render_settings_panel(
             ui.spacing_mut().item_spacing.y = 8.0;
 
             // Theme Mode
-            setting_card(ui, palette, "Glass Tema", |ui| {
+            setting_card(ui, palette, "Glass Theme", |ui| {
                 ui.horizontal(|ui| {
                     if glass_filter_pill(
                         ui,
-                        "Koyu Glass",
+                        "Dark Glass",
                         config.theme == GlassThemeMode::Dark,
                         palette.accent_blue,
                         palette,
@@ -483,7 +484,7 @@ fn render_settings_panel(
                     }
                     if glass_filter_pill(
                         ui,
-                        "Açık Glass",
+                        "Light Glass",
                         config.theme == GlassThemeMode::Light,
                         palette.accent_blue,
                         palette,
@@ -498,7 +499,7 @@ fn render_settings_panel(
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new("Cam Opaklığı")
+                        RichText::new("Glass Opacity")
                             .size(11.0)
                             .color(palette.text_secondary),
                     );
@@ -517,9 +518,9 @@ fn render_settings_panel(
             });
 
             // Notch Behavior
-            setting_card(ui, palette, "Notch Davranışı", |ui| {
+            setting_card(ui, palette, "Notch Behavior", |ui| {
                 if ui
-                    .checkbox(&mut config.hover_to_expand, "Üzerine gelince otomatik aç")
+                    .checkbox(&mut config.hover_to_expand, "Auto-expand on hover")
                     .changed()
                 {
                     actions.config_changed = true;
@@ -527,7 +528,7 @@ fn render_settings_panel(
 
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new("Üst Boşluk")
+                        RichText::new("Top Margin")
                             .size(11.0)
                             .color(palette.text_secondary),
                     );
@@ -546,11 +547,11 @@ fn render_settings_panel(
 
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new("Otomatik Maç Değiştir")
+                        RichText::new("Auto-cycle Live")
                             .size(11.0)
                             .color(palette.text_secondary),
                     );
-                    for (label, secs) in [("Kapalı", 0u64), ("12s", 12), ("25s", 25)] {
+                    for (label, secs) in [("Off", 0u64), ("12s", 12), ("25s", 25)] {
                         if glass_filter_pill(
                             ui,
                             label,
@@ -568,11 +569,11 @@ fn render_settings_panel(
             });
 
             // Sports & Data Source
-            setting_card(ui, palette, "Sporlar ve Veri Kaynağı", |ui| {
+            setting_card(ui, palette, "Sports & Data Source", |ui| {
                 ui.horizontal_wrapped(|ui| {
                     for sport in Sport::ALL {
                         let mut enabled = config.enabled_sports.contains(&sport);
-                        if ui.checkbox(&mut enabled, sport.label_tr()).changed() {
+                        if ui.checkbox(&mut enabled, sport.label()).changed() {
                             if enabled {
                                 if !config.enabled_sports.contains(&sport) {
                                     config.enabled_sports.push(sport);
@@ -589,7 +590,7 @@ fn render_settings_panel(
                 ui.horizontal(|ui| {
                     if glass_filter_pill(
                         ui,
-                        "Canlı API (Ücretsiz)",
+                        "Live API (Free)",
                         config.data_mode == DataSourceMode::LiveApi,
                         Color32::from_rgb(52, 211, 153),
                         palette,
@@ -601,7 +602,7 @@ fn render_settings_panel(
                     }
                     if glass_filter_pill(
                         ui,
-                        "Demo Simülasyon",
+                        "Demo Simulation",
                         config.data_mode == DataSourceMode::Demo,
                         Color32::from_rgb(251, 191, 36),
                         palette,
@@ -617,12 +618,12 @@ fn render_settings_panel(
             // Quit Button
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("NotchScore v0.1.0 · MIT Açık Kaynak")
+                    RichText::new("NotchScore v0.1.0 · MIT Open Source")
                         .size(10.0)
                         .color(palette.text_muted),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if glass_chip(ui, "Uygulamayı Kapat", true, palette.live_red, palette).clicked()
+                    if glass_chip(ui, "Quit App", true, palette.live_red, palette).clicked()
                     {
                         actions.quit_app = true;
                     }
@@ -648,6 +649,35 @@ fn setting_card(ui: &mut Ui, palette: &GlassPalette, title: &str, body: impl FnO
             ui.add_space(4.0);
             body(ui);
         });
+}
+
+fn draw_brand_mark(ui: &mut Ui, palette: &GlassPalette) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(22.0, 14.0), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, CornerRadius::same(7), palette.pill_active_bg);
+    p.rect_stroke(
+        rect,
+        CornerRadius::same(7),
+        Stroke::new(0.9_f32, palette.border_outer),
+        StrokeKind::Inside,
+    );
+    // Live coral dot on the left
+    p.circle_filled(
+        egui::pos2(rect.left() + 5.5, rect.center().y),
+        2.3,
+        palette.live_red,
+    );
+    // Minimal score dash bars on the right
+    let bar_y = rect.center().y;
+    p.line_segment(
+        [egui::pos2(rect.left() + 10.5, bar_y), egui::pos2(rect.left() + 14.0, bar_y)],
+        Stroke::new(1.6_f32, palette.text_primary),
+    );
+    p.circle_filled(
+        egui::pos2(rect.right() - 4.5, bar_y),
+        1.6,
+        Color32::from_rgb(52, 211, 153),
+    );
 }
 
 fn team_badge(ui: &mut Ui, code: &str, rgb: [u8; 3]) {

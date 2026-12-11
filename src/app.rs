@@ -77,7 +77,7 @@ impl NotchScoreApp {
             selected_sport: None,
             selected_match_id: None,
             updated_at: "--:--:--".to_string(),
-            status_note: Some("Bağlanıyor...".to_string()),
+            status_note: Some("Connecting...".to_string()),
             is_demo_active,
             is_expanded: false,
             is_pinned_open: false,

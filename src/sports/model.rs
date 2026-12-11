@@ -16,12 +16,12 @@ impl Sport {
         Sport::Tennis,
     ];
 
-    pub fn label_tr(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Sport::Football => "Futbol",
-            Sport::Basketball => "Basketbol",
+            Sport::Football => "Football",
+            Sport::Basketball => "Basketball",
             Sport::Formula1 => "Formula 1",
-            Sport::Tennis => "Tenis",
+            Sport::Tennis => "Tennis",
         }
     }
 
