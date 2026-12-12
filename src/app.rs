@@ -1,21 +1,16 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use egui::{
-    Align2, Area, Color32, Context, Id, Order, Pos2, Rect, Sense, TextureHandle, Vec2,
-    ViewportCommand,
-};
+use egui::{Align2, Area, Color32, Context, Id, Order, Pos2, Rect, Sense, Vec2, ViewportCommand};
 
 use crate::config::AppConfig;
-use crate::platform::{
-    apply_native_glass_backdrop, apply_notch_clip_region, primary_monitor_logical_width,
-};
+use crate::platform::{apply_native_glass_backdrop, primary_monitor_logical_width};
 use crate::sports::{DataSourceMode, PollerCommand, Sport, SportMatch, SportsPoller};
 use crate::tray::{AppTray, TrayAction};
 use crate::ui::drawer::render_expanded_drawer;
 use crate::ui::notch::paint_compact_notch;
 use crate::ui::spring::Spring;
-use crate::ui::theme::{GlassPalette, create_frosted_noise_texture, draw_glass_surface};
+use crate::ui::theme::{GlassPalette, draw_glass_surface};
 
 pub const COMPACT_PILL_W: f32 = 290.0;
 pub const COMPACT_PILL_H: f32 = 34.0;
@@ -51,10 +46,8 @@ pub struct NotchScoreApp {
     last_frame: Instant,
     last_positioned_margin: f32,
 
-    // Glass rendering & native window state
-    noise_tex: TextureHandle,
-    native_glass_applied_light: Option<bool>,
-    last_clip_region: Option<(i32, i32, i32, i32, i32)>,
+    // Native window state
+    native_glass_applied: bool,
 
     // Springs
     expand_spring: Spring,
@@ -77,7 +70,6 @@ impl NotchScoreApp {
             cc.egui_ctx.clone(),
         );
         let tray = AppTray::try_new();
-        let noise_tex = create_frosted_noise_texture(&cc.egui_ctx);
 
         let mut app = Self {
             config,
@@ -99,9 +91,7 @@ impl NotchScoreApp {
             last_cycle_at: Instant::now(),
             last_frame: Instant::now(),
             last_positioned_margin: -1.0,
-            noise_tex,
-            native_glass_applied_light: None,
-            last_clip_region: None,
+            native_glass_applied: false,
             expand_spring: Spring::new(0.0, 290.0, 25.0),
             hover_spring: Spring::new(0.0, 320.0, 26.0),
             theme_spring: Spring::new(theme_t, 180.0, 22.0),
@@ -318,10 +308,10 @@ impl eframe::App for NotchScoreApp {
         let palette = GlassPalette::from_lerp(self.theme_spring.value, self.config.glass_opacity);
         Self::apply_egui_visuals(ctx, &palette);
 
-        // Apply native OS frosted glass blur & eliminate Windows 11 DWM border/corner artifacts
-        if self.native_glass_applied_light != Some(palette.is_light) {
+        // Remove Windows 11 forced DWM border/corner artifacts once on startup
+        if !self.native_glass_applied {
             apply_native_glass_backdrop(frame, palette.is_light);
-            self.native_glass_applied_light = Some(palette.is_light);
+            self.native_glass_applied = true;
         }
 
         let t = self.expand_spring.value.clamp(0.0, 1.0);
@@ -337,27 +327,6 @@ impl eframe::App for NotchScoreApp {
             Pos2::new((screen_rect.center().x - cur_w * 0.5).max(0.0), 0.0),
             Vec2::new(cur_w.min(screen_rect.width()), cur_h.min(screen_rect.height())),
         );
-
-        // Clip native OS Acrylic blur region to exact flat-top, bottom-rounded notch geometry
-        let ppp = ctx.pixels_per_point();
-        let clip_key = (
-            (pill_rect.left() * ppp).round() as i32,
-            (pill_rect.top() * ppp).round() as i32,
-            (pill_rect.right() * ppp).round() as i32,
-            (pill_rect.bottom() * ppp).round() as i32,
-            (bottom_radius * ppp).round() as i32,
-        );
-        if self.last_clip_region != Some(clip_key) {
-            apply_notch_clip_region(
-                frame,
-                clip_key.0,
-                clip_key.1,
-                clip_key.2,
-                clip_key.3,
-                clip_key.4,
-            );
-            self.last_clip_region = Some(clip_key);
-        }
 
         let pointer_pos = ctx.input(|i| i.pointer.hover_pos());
         let pointer_in_pill = pointer_pos.is_some_and(|p| pill_rect.expand(8.0).contains(p));
@@ -380,14 +349,13 @@ impl eframe::App for NotchScoreApp {
             }
         }
 
-        // Paint the Apple-style Frosted Glass surface + compact pill
+        // Paint the velvety Apple-style Frosted Glass surface + compact pill
         let bg_painter = ctx.layer_painter(egui::LayerId::background());
         draw_glass_surface(
             &bg_painter,
             pill_rect,
             bottom_radius,
             &palette,
-            Some(&self.noise_tex),
             self.flash_strength,
             self.flash_rgb,
         );

@@ -26,7 +26,7 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             theme: GlassThemeMode::Dark,
-            glass_opacity: 0.62,
+            glass_opacity: 0.80,
             hover_to_expand: true,
             top_margin_px: default_top_margin(),
             refresh_interval_secs: 25,

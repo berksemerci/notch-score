@@ -1,7 +1,4 @@
-use egui::{
-    Color32, ColorImage, Context, CornerRadius, Painter, Pos2, Rect, Shape, Stroke, TextureHandle,
-    TextureOptions, pos2,
-};
+use egui::{Color32, CornerRadius, Painter, Rect, Shape, Stroke, pos2};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,11 +23,11 @@ impl GlassThemeMode {
     }
 }
 
-/// Interpolated Apple-style Frosted Glass palette supporting smooth Dark <-> Light transitions.
+/// Smooth, velvety Apple-style Frosted Glass palette supporting Dark <-> Light transitions.
 #[derive(Debug, Clone, Copy)]
 pub struct GlassPalette {
     pub surface_bg: Color32,
-    pub surface_frost_tint: Color32,
+    pub surface_frost_veil: Color32,
     pub card_bg: Color32,
     pub card_bg_hover: Color32,
     pub pill_bg: Color32,
@@ -48,40 +45,45 @@ pub struct GlassPalette {
 
 impl GlassPalette {
     /// `light_t`: 0.0 = Dark Frosted Glass, 1.0 = Light Frosted Glass.
-    /// `opacity`: 0.40..=0.90 user-controlled frosted glass density.
+    /// `opacity`: 0.45..=0.94 user-controlled frosted glass opacity.
     pub fn from_lerp(light_t: f32, opacity: f32) -> Self {
         let t = light_t.clamp(0.0, 1.0);
-        let op = opacity.clamp(0.38, 0.92);
+        let op = opacity.clamp(0.45, 0.94);
 
-        // Airy Apple-style translucent obsidian & frosted snow tints (paired with OS Acrylic blur)
-        let dark_bg = Color32::from_rgba_unmultiplied(16, 19, 28, (255.0 * op) as u8);
-        let light_bg = Color32::from_rgba_unmultiplied(245, 248, 255, (255.0 * (op + 0.06).min(0.92)) as u8);
+        // Silky smoked-obsidian (Dark Glass) & frosted pearl (Light Glass)
+        let dark_bg = Color32::from_rgba_unmultiplied(15, 18, 26, (255.0 * op) as u8);
+        let light_bg = Color32::from_rgba_unmultiplied(
+            244,
+            247,
+            253,
+            (255.0 * (op + 0.05).min(0.95)) as u8,
+        );
 
-        // Subtle satin frost veil
-        let dark_frost = Color32::from_rgba_unmultiplied(210, 224, 255, 11);
-        let light_frost = Color32::from_rgba_unmultiplied(255, 255, 255, 42);
+        // Smooth milky frost tint (zero grainy noise)
+        let dark_frost = Color32::from_rgba_unmultiplied(190, 210, 255, 12);
+        let light_frost = Color32::from_rgba_unmultiplied(255, 255, 255, 58);
 
-        let dark_card = Color32::from_rgba_unmultiplied(255, 255, 255, 16);
-        let light_card = Color32::from_rgba_unmultiplied(255, 255, 255, 92);
+        let dark_card = Color32::from_rgba_unmultiplied(255, 255, 255, 14);
+        let light_card = Color32::from_rgba_unmultiplied(255, 255, 255, 115);
 
-        let dark_card_hover = Color32::from_rgba_unmultiplied(255, 255, 255, 28);
-        let light_card_hover = Color32::from_rgba_unmultiplied(255, 255, 255, 138);
+        let dark_card_hover = Color32::from_rgba_unmultiplied(255, 255, 255, 24);
+        let light_card_hover = Color32::from_rgba_unmultiplied(255, 255, 255, 165);
 
-        let dark_pill = Color32::from_rgba_unmultiplied(255, 255, 255, 18);
-        let light_pill = Color32::from_rgba_unmultiplied(15, 23, 42, 14);
+        let dark_pill = Color32::from_rgba_unmultiplied(255, 255, 255, 16);
+        let light_pill = Color32::from_rgba_unmultiplied(15, 23, 42, 12);
 
-        let dark_pill_active = Color32::from_rgba_unmultiplied(255, 255, 255, 38);
-        let light_pill_active = Color32::from_rgba_unmultiplied(15, 23, 42, 26);
+        let dark_pill_active = Color32::from_rgba_unmultiplied(255, 255, 255, 34);
+        let light_pill_active = Color32::from_rgba_unmultiplied(15, 23, 42, 24);
 
-        let dark_border_outer = Color32::from_rgba_unmultiplied(255, 255, 255, 52);
-        let light_border_outer = Color32::from_rgba_unmultiplied(15, 23, 42, 34);
+        let dark_border_outer = Color32::from_rgba_unmultiplied(255, 255, 255, 48);
+        let light_border_outer = Color32::from_rgba_unmultiplied(15, 23, 42, 32);
 
-        let dark_border_spec = Color32::from_rgba_unmultiplied(255, 255, 255, 32);
-        let light_border_spec = Color32::from_rgba_unmultiplied(255, 255, 255, 180);
+        let dark_border_spec = Color32::from_rgba_unmultiplied(255, 255, 255, 22);
+        let light_border_spec = Color32::from_rgba_unmultiplied(255, 255, 255, 195);
 
         Self {
             surface_bg: lerp_color(dark_bg, light_bg, t),
-            surface_frost_tint: lerp_color(dark_frost, light_frost, t),
+            surface_frost_veil: lerp_color(dark_frost, light_frost, t),
             card_bg: lerp_color(dark_card, light_card, t),
             card_bg_hover: lerp_color(dark_card_hover, light_card_hover, t),
             pill_bg: lerp_color(dark_pill, light_pill, t),
@@ -104,8 +106,8 @@ impl GlassPalette {
                 t,
             ),
             divider: lerp_color(
-                Color32::from_rgba_unmultiplied(255, 255, 255, 24),
-                Color32::from_rgba_unmultiplied(15, 23, 42, 20),
+                Color32::from_rgba_unmultiplied(255, 255, 255, 22),
+                Color32::from_rgba_unmultiplied(15, 23, 42, 18),
                 t,
             ),
             live_red: Color32::from_rgb(255, 69, 88),
@@ -133,27 +135,6 @@ pub fn rgb_to_color(rgb: [u8; 3]) -> Color32 {
     Color32::from_rgb(rgb[0], rgb[1], rgb[2])
 }
 
-/// Generates a subtle, tileable 64x64 monochrome satin-frost grain texture for Apple-style frosted glass.
-pub fn create_frosted_noise_texture(ctx: &Context) -> TextureHandle {
-    let size = 64usize;
-    let mut pixels = Vec::with_capacity(size * size);
-    let mut state: u32 = 0xA3C5_912B;
-    for _ in 0..(size * size) {
-        // Fast xorshift32 PRNG for fine frosted grain
-        state ^= state << 13;
-        state ^= state >> 17;
-        state ^= state << 5;
-        let v = ((state & 0xFF) as u8).saturating_add(160);
-        let alpha = ((state >> 8) & 0x0F) as u8; // Subtle 0..15 alpha micro-grain
-        pixels.push(Color32::from_rgba_unmultiplied(v, v, v, alpha));
-    }
-    let image = ColorImage {
-        size: [size, size],
-        pixels,
-    };
-    ctx.load_texture("frosted_glass_grain", image, TextureOptions::LINEAR_REPEAT)
-}
-
 /// Flat-top, smoothly bottom-rounded corner radius for a flush top-bezel notch.
 pub fn notch_corner_radius(bottom_radius: f32) -> CornerRadius {
     let r = bottom_radius.clamp(0.0, 255.0).round() as u8;
@@ -165,29 +146,28 @@ pub fn notch_corner_radius(bottom_radius: f32) -> CornerRadius {
     }
 }
 
-/// Renders an Apple-style Frosted Glass notch surface:
+/// Renders a clean, velvety Apple-style Frosted Glass notch surface:
+/// - 100% transparent outside the rounded bottom corners (zero rectangular overhang)
 /// - Completely flat top edge (y = 0) fused seamlessly to the screen top bezel
-/// - Smoothly rounded bottom-left & bottom-right corners (zero square corner bleed)
-/// - Translucent satin frost fill + subtle micro-grain texture + crisp U-shaped specular glass rim
+/// - Smooth milky frost veil + crisp U-shaped specular glass rim
 pub fn draw_glass_surface(
     painter: &Painter,
     rect: Rect,
     bottom_radius: f32,
     palette: &GlassPalette,
-    noise_tex: Option<&TextureHandle>,
     flash_strength: f32,
     flash_rgb: [u8; 3],
 ) {
     let r = bottom_radius.min(rect.height()).min(rect.width() * 0.5);
     let cr = notch_corner_radius(r);
 
-    // 1. Base frosted translucent fill
+    // 1. Base translucent frosted glass fill (strictly rounded bottom, zero rectangular overhang)
     painter.rect_filled(rect, cr, palette.surface_bg);
 
-    // 2. Subtle satin frost veil inside the exact rounded notch shape
-    painter.rect_filled(rect, cr, palette.surface_frost_tint);
+    // 2. Silky frost veil inside the exact rounded notch shape
+    painter.rect_filled(rect, cr, palette.surface_frost_veil);
 
-    // 3. Optional score-change luminous tint inside the notch
+    // 3. Optional score-change luminous aura inside the notch
     if flash_strength > 0.01 {
         let a = (flash_strength * 46.0).min(64.0) as u8;
         painter.rect_filled(
@@ -197,22 +177,8 @@ pub fn draw_glass_surface(
         );
     }
 
-    // 4. Fine frosted-glass micro-grain texture (strictly inside the notch)
-    if let Some(tex) = noise_tex {
-        let uv = Rect::from_min_max(
-            Pos2::ZERO,
-            pos2(rect.width() / 64.0, rect.height() / 64.0),
-        );
-        let tint = if palette.is_light {
-            Color32::from_rgba_unmultiplied(255, 255, 255, 190)
-        } else {
-            Color32::from_rgba_unmultiplied(220, 232, 255, 150)
-        };
-        painter.image(tex.id(), rect, uv, tint);
-    }
-
-    // 5. Crisp U-shaped glass rim along left, bottom-left arc, bottom, bottom-right arc, and right
-    //    (Open at the top so the flat top edge fuses cleanly into the top screen bezel!)
+    // 4. Crisp U-shaped specular glass rim (left -> bottom-left arc -> bottom -> bottom-right arc -> right)
+    //    Open at the top so the flat top edge fuses cleanly into the top screen bezel.
     let border_color = if flash_strength > 0.05 {
         lerp_color(
             palette.border_outer,
@@ -223,7 +189,7 @@ pub fn draw_glass_surface(
         palette.border_outer
     };
 
-    // Inner subtle specular rim (inset 1.2px)
+    // Inner subtle specular rim
     draw_u_notch_stroke(
         painter,
         Rect::from_min_max(
@@ -234,7 +200,7 @@ pub fn draw_glass_surface(
         Stroke::new(0.8_f32, palette.border_inner_spec),
     );
 
-    // Outer crisp glass hairline rim (inset 0.5px so it never clips outside the window region)
+    // Outer crisp glass hairline rim
     draw_u_notch_stroke(
         painter,
         Rect::from_min_max(
@@ -246,15 +212,12 @@ pub fn draw_glass_surface(
     );
 }
 
-/// Draws a smooth anti-aliased U-shaped path (left edge -> bottom-left arc -> bottom -> bottom-right arc -> right edge).
 fn draw_u_notch_stroke(painter: &Painter, rect: Rect, r: f32, stroke: Stroke) {
-    let steps = 16usize;
+    let steps = 18usize;
     let mut pts = Vec::with_capacity(steps * 2 + 4);
 
-    // Top-left down to start of bottom-left arc
     pts.push(pos2(rect.left(), rect.top()));
 
-    // Bottom-left arc: center (left + r, bottom - r), angle PI -> PI/2
     let bl_cx = rect.left() + r;
     let bl_cy = rect.bottom() - r;
     for i in 0..=steps {
@@ -262,7 +225,6 @@ fn draw_u_notch_stroke(painter: &Painter, rect: Rect, r: f32, stroke: Stroke) {
         pts.push(pos2(bl_cx + r * angle.cos(), bl_cy + r * angle.sin()));
     }
 
-    // Bottom-right arc: center (right - r, bottom - r), angle PI/2 -> 0
     let br_cx = rect.right() - r;
     let br_cy = rect.bottom() - r;
     for i in 0..=steps {
@@ -270,7 +232,6 @@ fn draw_u_notch_stroke(painter: &Painter, rect: Rect, r: f32, stroke: Stroke) {
         pts.push(pos2(br_cx + r * angle.cos(), br_cy + r * angle.sin()));
     }
 
-    // Up to top-right
     pts.push(pos2(rect.right(), rect.top()));
 
     painter.add(Shape::line(pts, stroke));

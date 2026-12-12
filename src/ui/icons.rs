@@ -84,24 +84,28 @@ pub fn draw_icon(painter: &Painter, center: Pos2, size: f32, icon: UiIcon, color
         }
         UiIcon::Pin | UiIcon::PinFilled => {
             let filled = matches!(icon, UiIcon::PinFilled);
-            // Angled minimal pushpin (45 deg)
-            let head = pos2(center.x + r * 0.24, center.y - r * 0.24);
-            let head_r = r * 0.36;
+            // Crisp vertical SF Symbols-style pushpin: flat top cap, tapered neck, base flange, needle
+            let top_y = center.y - r * 0.72;
+            let flange_y = center.y + r * 0.16;
+            let tip_y = center.y + r * 0.82;
+
+            let body = vec![
+                pos2(center.x - r * 0.44, top_y),
+                pos2(center.x + r * 0.44, top_y),
+                pos2(center.x + r * 0.28, top_y + r * 0.34),
+                pos2(center.x + r * 0.56, flange_y),
+                pos2(center.x - r * 0.56, flange_y),
+                pos2(center.x - r * 0.28, top_y + r * 0.34),
+            ];
             if filled {
-                painter.circle_filled(head, head_r, color);
+                painter.add(Shape::convex_polygon(body.clone(), color, Stroke::NONE));
+                painter.add(Shape::closed_line(body, Stroke::new(0.8_f32, color)));
             } else {
-                painter.circle_stroke(head, head_r, stroke);
+                painter.add(Shape::closed_line(body, stroke));
             }
-            // Pin needle pointing bottom-left
-            let p1 = pos2(center.x - r * 0.04, center.y + r * 0.04);
-            let p2 = pos2(center.x - r * 0.68, center.y + r * 0.68);
-            painter.line_segment([p1, p2], stroke);
-            // Cross collar
+            // Pin needle
             painter.line_segment(
-                [
-                    pos2(center.x - r * 0.30, center.y - r * 0.12),
-                    pos2(center.x + r * 0.12, center.y + r * 0.30),
-                ],
+                [pos2(center.x, flange_y), pos2(center.x, tip_y)],
                 stroke,
             );
         }

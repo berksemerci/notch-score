@@ -446,7 +446,7 @@ fn render_match_row(
     };
 
     painter.text(
-        egui::pos2(rect.right() - 56.0, cy),
+        egui::pos2(rect.right() - 78.0, cy),
         egui::Align2::RIGHT_CENTER,
         right_score,
         FontId::proportional(12.0),
@@ -710,19 +710,26 @@ fn draw_brand_mark(ui: &mut Ui, palette: &GlassPalette) {
 }
 
 fn team_badge(ui: &mut Ui, code: &str, rgb: [u8; 3]) {
-    let size = Vec2::splat(34.0);
+    let size = Vec2::splat(36.0);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let painter = ui.painter();
-    let fill = Color32::from_rgba_unmultiplied(rgb[0], rgb[1], rgb[2], 46);
-    let stroke = Color32::from_rgba_unmultiplied(rgb[0], rgb[1], rgb[2], 170);
-    painter.circle_filled(rect.center(), 16.5, fill);
-    painter.circle_stroke(rect.center(), 16.5, Stroke::new(1.2_f32, stroke));
+    let fill = Color32::from_rgba_unmultiplied(rgb[0], rgb[1], rgb[2], 78);
+    let stroke = Color32::from_rgba_unmultiplied(rgb[0], rgb[1], rgb[2], 200);
+    painter.circle_filled(rect.center(), 17.0, fill);
+    painter.circle_stroke(rect.center(), 17.0, Stroke::new(1.2_f32, stroke));
+    // Crisp high-contrast text (dark on very bright yellow/white badges, pure white otherwise)
+    let luminance = 0.299 * rgb[0] as f32 + 0.587 * rgb[1] as f32 + 0.114 * rgb[2] as f32;
+    let text_color = if luminance > 195.0 {
+        Color32::from_rgb(15, 23, 42)
+    } else {
+        Color32::from_rgb(248, 250, 252)
+    };
     painter.text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
         code,
         FontId::proportional(11.0),
-        rgb_to_color(rgb),
+        text_color,
     );
 }
 
