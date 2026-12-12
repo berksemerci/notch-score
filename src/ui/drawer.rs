@@ -647,7 +647,7 @@ fn render_settings_panel(
             // Quit Button
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("NotchScore v0.1.0 · MIT Open Source")
+                    RichText::new("NotchScore v0.1.1 · MIT Open Source")
                         .size(10.0)
                         .color(palette.text_muted),
                 );
