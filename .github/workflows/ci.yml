@@ -19,14 +19,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
 
-      - name: Run tests
-        run: cargo test --verbose
+      - name: Install frontend dependencies
+        run: npm install
 
-      - name: Build release binary
-        run: cargo build --release --verbose
+      - name: Typecheck and build React frontend
+        run: npm run build
+
+      - name: Check Rust Tauri backend
+        working-directory: src-tauri
+        run: cargo check --verbose

@@ -1,0 +1,29 @@
+[package]
+name = "notch-score"
+version = "0.2.0"
+edition = "2024"
+description = "Modern minimal visionOS Bento HUD sports score notch app built with Tauri v2, Rust, React & TypeScript"
+license = "MIT"
+repository = "https://github.com/berksemerci/notch-score"
+
+[lib]
+name = "notch_score_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["macos-private-api", "tray-icon", "image-png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+directories = "6"
+crossbeam-channel = "0.5"
+ureq = { version = "2.12", default-features = false, features = ["json", "tls"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

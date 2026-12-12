@@ -1,10 +1,9 @@
 use std::time::Duration;
 
-use chrono::{DateTime, Local};
 use serde_json::Value;
 
 use super::model::{
-    parse_hex_color, LeagueDef, MatchEvent, MatchStatus, Sport, SportMatch, TeamInfo,
+    LeagueDef, MatchEvent, MatchStatus, Sport, SportMatch, TeamInfo, parse_hex_color,
 };
 
 const ESPN_BASE: &str = "https://site.api.espn.com/apis/site/v2/sports";
@@ -17,7 +16,7 @@ impl EspnClient {
     pub fn new() -> Self {
         let agent = ureq::AgentBuilder::new()
             .timeout(Duration::from_secs(8))
-            .user_agent("NotchScore/0.1 (OpenSource Rust Sports Notch)")
+            .user_agent("NotchScore/0.2 (OpenSource Rust+Tauri Sports Notch)")
             .build();
         Self { agent }
     }
@@ -62,7 +61,7 @@ impl EspnClient {
     }
 }
 
-fn parse_status(status_obj: Option<&Value>, event_date: Option<&str>) -> (MatchStatus, String) {
+fn parse_status(status_obj: Option<&Value>) -> (MatchStatus, String) {
     let state = status_obj
         .and_then(|s| s.pointer("/type/state"))
         .and_then(|v| v.as_str())
@@ -98,29 +97,34 @@ fn parse_status(status_obj: Option<&Value>, event_date: Option<&str>) -> (MatchS
                 (MatchStatus::Live, clock)
             }
         }
-        "post" => {
-            let label = if short_detail.contains("FT") || short_detail.contains("Final") {
-                "FT".to_string()
-            } else if !short_detail.is_empty() {
-                short_detail.to_string()
+        "post" => (MatchStatus::Finished, "FT".to_string()),
+        _ => (MatchStatus::Upcoming, "TBD".to_string()),
+    }
+}
+
+fn estimate_progress(sport: Sport, clock: &str, status: MatchStatus) -> u8 {
+    if status == MatchStatus::Halftime {
+        return 50;
+    }
+    match sport {
+        Sport::Football => {
+            let digits: String = clock.chars().take_while(|c| c.is_ascii_digit()).collect();
+            let mins = digits.parse::<u32>().unwrap_or(45);
+            ((mins * 100) / 90).clamp(6, 98) as u8
+        }
+        Sport::Basketball => {
+            if clock.contains("Q1") || clock.contains("1st") {
+                22
+            } else if clock.contains("Q2") || clock.contains("2nd") {
+                45
+            } else if clock.contains("Q3") || clock.contains("3rd") {
+                70
             } else {
-                "FT".to_string()
-            };
-            (MatchStatus::Finished, label)
+                88
+            }
         }
-        _ => {
-            let time_str = event_date
-                .and_then(|d| DateTime::parse_from_rfc3339(d).ok())
-                .map(|dt| dt.with_timezone(&Local).format("%H:%M").to_string())
-                .unwrap_or_else(|| {
-                    if !short_detail.is_empty() {
-                        short_detail.to_string()
-                    } else {
-                        "Soon".to_string()
-                    }
-                });
-            (MatchStatus::Upcoming, time_str)
-        }
+        Sport::Formula1 => 60,
+        Sport::Tennis => 65,
     }
 }
 
@@ -129,6 +133,11 @@ fn parse_team_event(event: &Value, league: &LeagueDef) -> Option<SportMatch> {
     let comp = event.get("competitions")?.as_array()?.first()?;
     let competitors = comp.get("competitors")?.as_array()?;
     if competitors.len() < 2 {
+        return None;
+    }
+
+    let (status, clock_display) = parse_status(comp.get("status").or_else(|| event.get("status")));
+    if !status.is_active() {
         return None;
     }
 
@@ -142,17 +151,9 @@ fn parse_team_event(event: &Value, league: &LeagueDef) -> Option<SportMatch> {
         }
     }
 
-    let (status, clock_display) = parse_status(
-        comp.get("status").or_else(|| event.get("status")),
-        event.get("date").and_then(|v| v.as_str()),
-    );
-    if !status.is_active() {
-        return None;
-    }
-
-    let default_accent = league.sport.accent_rgb();
-    let home = extract_team(home_val, default_accent, status);
-    let away = extract_team(away_val, [148, 163, 184], status);
+    let home = extract_team(home_val, league.sport.accent_rgb());
+    let away = extract_team(away_val, [148, 163, 184]);
+    let progress_pct = estimate_progress(league.sport, &clock_display, status);
 
     let venue = comp
         .pointer("/venue/fullName")
@@ -162,16 +163,13 @@ fn parse_team_event(event: &Value, league: &LeagueDef) -> Option<SportMatch> {
 
     let mut events = Vec::new();
     if let Some(details) = comp.get("details").and_then(|v| v.as_array()) {
-        for d in details.iter().rev().take(4) {
+        for d in details.iter().rev().take(3) {
             let minute = d
                 .pointer("/clock/displayValue")
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
-            let typ = d
-                .pointer("/type/text")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
+            let typ = d.pointer("/type/text").and_then(|v| v.as_str()).unwrap_or("");
             let player = d
                 .pointer("/athletesInvolved/0/shortName")
                 .and_then(|v| v.as_str())
@@ -192,6 +190,7 @@ fn parse_team_event(event: &Value, league: &LeagueDef) -> Option<SportMatch> {
         league_name: league.short_name.to_string(),
         status,
         clock_display,
+        progress_pct,
         home,
         away,
         f1_standings: Vec::new(),
@@ -200,7 +199,7 @@ fn parse_team_event(event: &Value, league: &LeagueDef) -> Option<SportMatch> {
     })
 }
 
-fn extract_team(val: &Value, fallback_color: [u8; 3], status: MatchStatus) -> TeamInfo {
+fn extract_team(val: &Value, fallback_color: [u8; 3]) -> TeamInfo {
     let team = val.get("team");
     let name = team
         .and_then(|t| t.get("shortDisplayName").or_else(|| t.get("displayName")))
@@ -220,14 +219,11 @@ fn extract_team(val: &Value, fallback_color: [u8; 3], status: MatchStatus) -> Te
                 .to_uppercase()
         });
 
-    let score = if status == MatchStatus::Upcoming {
-        "-".to_string()
-    } else {
-        val.get("score")
-            .and_then(|v| v.as_str())
-            .unwrap_or("0")
-            .to_string()
-    };
+    let score = val
+        .get("score")
+        .and_then(|v| v.as_str())
+        .unwrap_or("0")
+        .to_string();
 
     let color_rgb = team
         .and_then(|t| t.get("color"))
@@ -253,18 +249,11 @@ fn parse_f1_event(event: &Value, league: &LeagueDef) -> Option<SportMatch> {
         .to_string();
 
     let competitions = event.get("competitions")?.as_array()?;
-    // Prefer an active competition, otherwise the last (Race) competition
     let comp = competitions
         .iter()
-        .find(|c| c.pointer("/status/type/state").and_then(|v| v.as_str()) == Some("in"))
-        .or_else(|| competitions.last())?;
+        .find(|c| c.pointer("/status/type/state").and_then(|v| v.as_str()) == Some("in"))?;
 
-    let (status, clock_display) = parse_status(
-        comp.get("status").or_else(|| event.get("status")),
-        comp.get("date")
-            .or_else(|| event.get("date"))
-            .and_then(|v| v.as_str()),
-    );
+    let (status, clock_display) = parse_status(comp.get("status").or_else(|| event.get("status")));
     if !status.is_active() {
         return None;
     }
@@ -285,14 +274,13 @@ fn parse_f1_event(event: &Value, league: &LeagueDef) -> Option<SportMatch> {
                 .take(3)
                 .collect::<String>()
                 .to_uppercase();
-            let pos = format!("P{}", idx + 1);
             let color = match idx {
                 0 => [244, 63, 94],
                 1 => [251, 146, 60],
                 2 => [56, 189, 248],
                 _ => [148, 163, 184],
             };
-            standings.push((pos, code, color));
+            standings.push((format!("P{}", idx + 1), code, color));
         }
     }
 
@@ -305,12 +293,6 @@ fn parse_f1_event(event: &Value, league: &LeagueDef) -> Option<SportMatch> {
         .map(|(_, c, _)| c.clone())
         .unwrap_or_else(|| "GP".to_string());
 
-    let circuit = comp
-        .pointer("/venue/fullName")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-
     Some(SportMatch {
         id: format!("f1:{}", id),
         sport: Sport::Formula1,
@@ -318,6 +300,7 @@ fn parse_f1_event(event: &Value, league: &LeagueDef) -> Option<SportMatch> {
         league_name: name,
         status,
         clock_display,
+        progress_pct: 60,
         home: TeamInfo {
             name: p1.clone(),
             short_code: p1,
@@ -331,7 +314,11 @@ fn parse_f1_event(event: &Value, league: &LeagueDef) -> Option<SportMatch> {
             color_rgb: [56, 189, 248],
         },
         f1_standings: standings,
-        detail_line: circuit,
+        detail_line: comp
+            .pointer("/venue/fullName")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
         events: Vec::new(),
     })
 }
@@ -344,7 +331,6 @@ fn parse_tennis_event(event: &Value, league: &LeagueDef) -> Vec<SportMatch> {
         .and_then(|v| v.as_str())
         .unwrap_or(league.short_name);
 
-    // ESPN tennis nests matches inside groupings -> competitions
     let groupings = event
         .get("groupings")
         .and_then(|v| v.as_array())
@@ -362,20 +348,14 @@ fn parse_tennis_event(event: &Value, league: &LeagueDef) -> Vec<SportMatch> {
             if competitors.len() < 2 {
                 continue;
             }
-            let (status, clock_display) = parse_status(
-                comp.get("status"),
-                comp.get("date").and_then(|v| v.as_str()),
-            );
+            let (status, clock_display) = parse_status(comp.get("status"));
             if !status.is_active() {
                 continue;
             }
 
             let p1 = extract_tennis_player(&competitors[0], [163, 230, 53]);
             let p2 = extract_tennis_player(&competitors[1], [56, 189, 248]);
-            let comp_id = comp
-                .get("id")
-                .and_then(|v| v.as_str())
-                .unwrap_or("0");
+            let comp_id = comp.get("id").and_then(|v| v.as_str()).unwrap_or("0");
 
             results.push(SportMatch {
                 id: format!("{}:{}", league.id, comp_id),
@@ -384,6 +364,7 @@ fn parse_tennis_event(event: &Value, league: &LeagueDef) -> Vec<SportMatch> {
                 league_name: tournament.to_string(),
                 status,
                 clock_display,
+                progress_pct: 68,
                 home: p1,
                 away: p2,
                 f1_standings: Vec::new(),
@@ -413,15 +394,18 @@ fn extract_tennis_player(val: &Value, color: [u8; 3]) -> TeamInfo {
         .collect::<String>()
         .to_uppercase();
 
-    // Build sets string like "6 4" from linescores if present
     let score = val
         .get("linescores")
         .and_then(|v| v.as_array())
         .map(|arr| {
             arr.iter()
-                .filter_map(|s| s.get("value").and_then(|v| v.as_f64()).map(|n| format!("{}", n as i32)))
+                .filter_map(|s| {
+                    s.get("value")
+                        .and_then(|v| v.as_f64())
+                        .map(|n| format!("{}", n as i32))
+                })
                 .collect::<Vec<_>>()
-                .join("-")
+                .join(" ")
         })
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "-".to_string());
