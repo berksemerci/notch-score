@@ -36,6 +36,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
+      - name: Generate Tauri platform icons (Windows .ico & macOS .icns)
+        run: npx tauri icon assets/icon.png
+
       - name: Typecheck and build React frontend
         run: npm run build
 

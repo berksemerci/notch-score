@@ -24,6 +24,8 @@ jobs:
         with:
           workspaces: src-tauri -> target
       - run: npm install
+      - name: Generate Tauri platform icons
+        run: npx tauri icon assets/icon.png
       - name: Build Tauri v2 Windows release
         run: npx tauri build
       - name: Collect Windows artifacts
@@ -65,6 +67,8 @@ jobs:
         with:
           workspaces: src-tauri -> target
       - run: npm install
+      - name: Generate Tauri platform icons
+        run: npx tauri icon assets/icon.png
       - name: Build Tauri v2 macOS release
         run: npx tauri build --target ${{ matrix.target }} --bundles app
       - name: Package macOS .app bundle
