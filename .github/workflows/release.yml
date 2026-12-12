@@ -45,15 +45,17 @@ jobs:
             dist/NotchScore-windows-x86_64.zip
 
   build-macos:
-    name: Build macOS (${{ matrix.arch }})
+    name: Build macOS (${{ matrix.label }})
     runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - arch: arm64
+          - label: Apple Silicon
+            slug: Apple-Silicon
             target: aarch64-apple-darwin
-          - arch: x86_64
+          - label: Intel
+            slug: Intel
             target: x86_64-apple-darwin
     steps:
       - name: Checkout repository
@@ -125,13 +127,13 @@ jobs:
           </plist>
           EOF
 
-          (cd dist && ditto -c -k --sequesterRsrc --keepParent NotchScore.app "NotchScore-macos-${{ matrix.arch }}.zip")
+          (cd dist && ditto -c -k --sequesterRsrc --keepParent NotchScore.app "NotchScore-macos-${{ matrix.slug }}.zip")
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4
         with:
-          name: macos-${{ matrix.arch }}-release
-          path: dist/NotchScore-macos-${{ matrix.arch }}.zip
+          name: macos-${{ matrix.slug }}-release
+          path: dist/NotchScore-macos-${{ matrix.slug }}.zip
 
   publish-release:
     name: Publish GitHub Release
@@ -152,5 +154,5 @@ jobs:
           files: |
             release-files/NotchScore-windows-x86_64.exe
             release-files/NotchScore-windows-x86_64.zip
-            release-files/NotchScore-macos-arm64.zip
-            release-files/NotchScore-macos-x86_64.zip
+            release-files/NotchScore-macos-Apple-Silicon.zip
+            release-files/NotchScore-macos-Intel.zip
